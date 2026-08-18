@@ -248,7 +248,7 @@ pub fn render(report: &Report, attributions: &BTreeMap<String, Attribution>) -> 
     }
     let _ = writeln!(
         out,
-        "_Base `{}` · head `{}` · toolchain `{}`. Noise floor {}. Measured by [bloatbot](https://github.com/you/bloatbot)._",
+        "_Base `{}` · head `{}` · toolchain `{}`. Noise floor {}. Measured by [bloatbot](https://github.com/Asuddle/BloatBot)._",
         report.base_ref,
         report.head_ref,
         report.head_toolchain,

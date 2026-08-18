@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0     # BloatBot builds the base ref, so it needs history
-      - uses: you/bloatbot@v1
+      - uses: Asuddle/BloatBot@v1
         with:
           bin: myapp         # which binary to measure (required)
           # threshold-percent: "5"   # optional: fail the check if it grows >5%
@@ -173,4 +173,4 @@ BloatBot runs on itself in CI — see [`.github/workflows/size.yml`](.github/wor
 
 ## License
 
-MIT OR Apache-2.0.
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.

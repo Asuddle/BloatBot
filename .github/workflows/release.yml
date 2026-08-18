@@ -1,0 +1,38 @@
+# On each version tag (e.g. v0.1.0, or the moving v1), build prebuilt bloatbot
+# binaries and attach them to the GitHub Release. The Action downloads these so
+# consumers don't compile bloatbot from source on every PR.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write   # create the release and upload assets
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-13
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --bin bloatbot --target ${{ matrix.target }}
+      - name: Stage asset
+        run: cp "target/${{ matrix.target }}/release/bloatbot" "bloatbot-${{ matrix.target }}"
+      - name: Attach to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: bloatbot-${{ matrix.target }}

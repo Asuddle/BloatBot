@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Attribute compiled-binary size changes to specific crates and to your own code, on every PR."
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/you/bloatbot"
+repository = "https://github.com/Asuddle/BloatBot"
 categories = ["development-tools", "command-line-utilities"]
 keywords = ["size", "bloat", "ci", "binary", "dependencies"]
 

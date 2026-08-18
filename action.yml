@@ -46,15 +46,42 @@ runs:
         key: bloatbot-${{ inputs.bin }}
 
     - name: Install cargo-bloat
+      # Fetches a prebuilt cargo-bloat (seconds) instead of compiling it (minutes).
+      # Falls back to `cargo install` internally if no prebuilt exists for the runner.
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-bloat
+
+    - name: Install bloatbot
       shell: bash
       run: |
-        if ! cargo bloat --version >/dev/null 2>&1; then
-          cargo install cargo-bloat --locked
-        fi
+        set -euo pipefail
+        dest="$RUNNER_TEMP/bloatbot-bin/bin"
+        mkdir -p "$dest"
 
-    - name: Build bloatbot
-      shell: bash
-      run: cargo install --path "$GITHUB_ACTION_PATH" --locked --root "$RUNNER_TEMP/bloatbot-bin"
+        # Map the runner to a released target triple.
+        case "$(uname -s)/$(uname -m)" in
+          Linux/x86_64)  triple="x86_64-unknown-linux-gnu" ;;
+          Darwin/arm64)  triple="aarch64-apple-darwin" ;;
+          Darwin/x86_64) triple="x86_64-apple-darwin" ;;
+          *)             triple="" ;;
+        esac
+
+        # Try the prebuilt binary from this action's release first (fast path).
+        # $GITHUB_ACTION_REPOSITORY / $GITHUB_ACTION_REF are set when the action is
+        # referenced as `owner/repo@ref`; they're empty for a local `uses: ./` run.
+        repo="${GITHUB_ACTION_REPOSITORY:-}"
+        ref="${GITHUB_ACTION_REF:-}"
+        if [ -n "$triple" ] && [ -n "$repo" ] && [ -n "$ref" ] && \
+           curl -fsSL "https://github.com/$repo/releases/download/$ref/bloatbot-$triple" -o "$dest/bloatbot"; then
+          chmod +x "$dest/bloatbot"
+          echo "Installed prebuilt bloatbot ($triple) from $repo@$ref."
+        else
+          # No prebuilt for this ref/runner (e.g. pinned to a branch, or a new arch):
+          # build from source. Correct, just slower.
+          echo "No prebuilt available; building bloatbot from source."
+          cargo install --path "$GITHUB_ACTION_PATH" --locked --root "$RUNNER_TEMP/bloatbot-bin"
+        fi
 
     - name: Analyze size regression
       id: analyze
