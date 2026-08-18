@@ -1,0 +1,22 @@
+# BloatBot dogfooding itself: on every PR, report how the change moves the size of
+# the `bloatbot` binary. This doubles as the canonical usage example.
+name: Binary size
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write   # needed to post the sticky comment
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # BloatBot builds the base ref, so it needs history
+      - uses: ./           # use this repo's action
+        with:
+          bin: bloatbot
+          threshold-percent: "10"   # example gate: fail if the binary grows >10%

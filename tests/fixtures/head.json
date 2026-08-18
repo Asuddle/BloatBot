@@ -1,0 +1,16 @@
+{
+  "ref": "e4f5g6h",
+  "toolchain": "1.97.1",
+  "binary": "myapp",
+  "file_bytes": 1601536,
+  "text_bytes": 1091584,
+  "gzip_bytes": 540672,
+  "crates": {
+    "tokio": 411648,
+    "hyper": 180224,
+    "myapp": 61440,
+    "std": 217088,
+    "serde_json": 41984
+  },
+  "workspace_members": ["myapp"]
+}

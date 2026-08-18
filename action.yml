@@ -1,0 +1,128 @@
+name: "BloatBot"
+description: "On every PR, attribute your binary's size change to specific crates and to your own code — not just report that it changed."
+branding:
+  icon: "package"
+  color: "orange"
+
+inputs:
+  bin:
+    description: "Binary target to analyze (required; workspaces have several)."
+    required: true
+  manifest-path:
+    description: "Path to the Cargo.toml to analyze."
+    required: false
+    default: "Cargo.toml"
+  cargo-args:
+    description: "Extra flags forwarded to both builds, e.g. \"--features foo --no-default-features\"."
+    required: false
+    default: ""
+  noise-floor:
+    description: "Ignore per-crate changes smaller than this many bytes (compiler jitter)."
+    required: false
+    default: "512"
+  threshold-percent:
+    description: "Fail the check if the binary grows by more than this percent. Empty = never fail."
+    required: false
+    default: ""
+  comment:
+    description: "Post/patch a sticky PR comment with the report."
+    required: false
+    default: "true"
+  github-token:
+    description: "Token used to post the PR comment."
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+
+    - name: Cache cargo build
+      uses: Swatinem/rust-cache@v2
+      with:
+        # base and head share most compilation; cache it so only changed code rebuilds.
+        key: bloatbot-${{ inputs.bin }}
+
+    - name: Install cargo-bloat
+      shell: bash
+      run: |
+        if ! cargo bloat --version >/dev/null 2>&1; then
+          cargo install cargo-bloat --locked
+        fi
+
+    - name: Build bloatbot
+      shell: bash
+      run: cargo install --path "$GITHUB_ACTION_PATH" --locked --root "$RUNNER_TEMP/bloatbot-bin"
+
+    - name: Analyze size regression
+      id: analyze
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        BIN: ${{ inputs.bin }}
+        MANIFEST_PATH: ${{ inputs.manifest-path }}
+        CARGO_ARGS: ${{ inputs.cargo-args }}
+        NOISE_FLOOR: ${{ inputs.noise-floor }}
+        THRESHOLD: ${{ inputs.threshold-percent }}
+      run: |
+        set -euo pipefail
+        export PATH="$RUNNER_TEMP/bloatbot-bin/bin:$PATH"
+
+        # The base commit must exist locally. The default actions/checkout is shallow;
+        # fetch the base ref so `bloatbot diff` can build it.
+        git fetch --no-tags --depth=1 origin "$BASE_SHA" || git fetch --no-tags origin
+
+        threshold_flag=()
+        if [ -n "${THRESHOLD}" ]; then
+          threshold_flag=(--fail-threshold-percent "${THRESHOLD}")
+        fi
+        cargo_args_flag=()
+        if [ -n "${CARGO_ARGS}" ]; then
+          cargo_args_flag=(--cargo-args "${CARGO_ARGS}")
+        fi
+
+        set +e
+        bloatbot diff "$BASE_SHA" "$HEAD_SHA" \
+          --bin "$BIN" \
+          --manifest-path "$MANIFEST_PATH" \
+          --noise-floor "$NOISE_FLOOR" \
+          "${cargo_args_flag[@]}" \
+          "${threshold_flag[@]}" \
+          > "$RUNNER_TEMP/bloatbot-report.md"
+        code=$?
+        set -e
+
+        # Always surface the report as a job summary, even on fork PRs whose token
+        # can't comment. This is the graceful-degradation path for the fork footgun.
+        cat "$RUNNER_TEMP/bloatbot-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+        echo "report-path=$RUNNER_TEMP/bloatbot-report.md" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+
+    - name: Post sticky PR comment
+      if: ${{ inputs.comment == 'true' && github.event.pull_request.number }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        REPORT_PATH: ${{ steps.analyze.outputs.report-path }}
+      run: |
+        # Best-effort: a read-only token (fork PRs) will fail here, but the job
+        # summary already carries the report, so nothing is lost.
+        bash "$GITHUB_ACTION_PATH/scripts/post-comment.sh" || \
+          echo "::warning::Could not post PR comment (likely a fork PR with a read-only token). See the job summary for the report."
+
+    - name: Apply size gate
+      if: ${{ inputs.threshold-percent != '' }}
+      shell: bash
+      env:
+        CODE: ${{ steps.analyze.outputs.exit-code }}
+      run: |
+        if [ "$CODE" = "2" ]; then
+          echo "::error::Binary size growth exceeded the ${{ inputs.threshold-percent }}% threshold."
+          exit 1
+        fi

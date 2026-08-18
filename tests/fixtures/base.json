@@ -1,0 +1,15 @@
+{
+  "ref": "a1b2c3d",
+  "toolchain": "1.97.1",
+  "binary": "myapp",
+  "file_bytes": 1552384,
+  "text_bytes": 1048576,
+  "gzip_bytes": 524288,
+  "crates": {
+    "tokio": 411648,
+    "hyper": 180224,
+    "myapp": 55296,
+    "std": 217088
+  },
+  "workspace_members": ["myapp"]
+}
