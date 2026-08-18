@@ -1,5 +1,10 @@
 # BloatBot
 
+[![Marketplace](https://img.shields.io/badge/Marketplace-BloatBot-2ea44f?logo=github)](https://github.com/marketplace/actions/bloatbot)
+[![CI](https://github.com/Asuddle/BloatBot/actions/workflows/ci.yml/badge.svg)](https://github.com/Asuddle/BloatBot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Asuddle/BloatBot?sort=semver)](https://github.com/Asuddle/BloatBot/releases)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
+
 **On every pull request, BloatBot tells you *why* your compiled binary changed
 size — attributing the byte delta to specific dependencies and to your own code —
 instead of just telling you *that* it changed.**
